@@ -87,3 +87,13 @@ def check_machine(machine, seen_ids):
 
     # Aucun problème trouvé : la machine est valide
     return None
+
+
+def filter_by_environment(machines, environment):
+    """Renvoie seulement les machines de l'environnement demandé (production ou test)."""
+    result = []
+    for machine in machines:
+        # On garde la machine seulement si son environnement est celui qu'on cherche
+        if machine["environment"] == environment:
+            result.append(machine)
+    return result

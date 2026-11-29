@@ -1,12 +1,148 @@
-from src.inventory import load_config, load_inventory
+import sys
 
-config = load_config("config.json")
-machines, anomalies = load_inventory(config["paths"]["inventory"])
+from src.incidents import BusinessError, change_status, create_incidents, load_incidents, save_incidents
+from src.inventory import filter_by_environment, load_config, load_inventory
+from src.logs import compute_stats, detect, read_logs
+from src.supervision import load_scenarios, run_supervision, summarize
 
-print(f"Machines valides : {len(machines)}")
-for machine in machines:
-    print(f"  {machine['id']}  {machine['name']}  {machine['ip']}  {machine['environment']}")
 
-print(f"\nAnomalies : {len(anomalies)}")
-for anomaly in anomalies:
-    print(f"  ligne {anomaly['line']} : {anomaly['reason']}")
+def show_menu():
+    print("\n===== ASSR Sentinel =====")
+    print("1. Charger et valider l'inventaire")
+    print("2. Exécuter une supervision simulée")
+    print("3. Analyser les journaux SSH")
+    print("4. Consulter et mettre à jour les incidents")
+    print("5. Exporter les rapports")
+    print("0. Quitter")
+
+
+def menu_inventory(paths):
+    """Option 1 : charge l'inventaire, affiche les machines et les anomalies."""
+    machines, anomalies = load_inventory(paths["inventory"])
+
+    if not machines:
+        print("Inventaire vide : aucune machine valide.")
+
+    # On propose de filtrer par environnement (Entrée = toutes les machines)
+    environment = input("Filtrer par environnement (production / test, Entrée pour tout) : ").strip()
+    shown = filter_by_environment(machines, environment) if environment else machines
+
+    print(f"\nMachines valides : {len(machines)} (affichées : {len(shown)})")
+    for machine in shown:
+        print(f"  {machine['id']}  {machine['name']}  {machine['ip']}  {machine['environment']}")
+
+    print(f"\nAnomalies : {len(anomalies)}")
+    for anomaly in anomalies:
+        print(f"  ligne {anomaly['line']} : {anomaly['reason']}")
+
+    return machines, anomalies
+
+
+def menu_supervision(paths, machines):
+    """Option 2 : lit les scénarios et fait le bilan des services."""
+    if not machines:
+        print("Aucune machine chargée : lancez d'abord l'option 1.")
+        return []
+
+    scenarios = load_scenarios(paths["scenarios"])
+    results = run_supervision(machines, scenarios)
+    summary = summarize(results)
+
+    print("\nBilan par machine :")
+    for machine_id, counts in summary["by_machine"].items():
+        print(f"  {machine_id} : UP {counts['UP']}  DOWN {counts['DOWN']}  ERROR {counts['ERROR']}")
+
+    total = summary["global"]
+    print(f"\nBilan global : UP {total['UP']}  DOWN {total['DOWN']}  ERROR {total['ERROR']}")
+    return results
+
+
+def menu_logs(config, incidents):
+    """Option 3 : analyse les logs SSH, crée les alertes puis les incidents."""
+    paths = config["paths"]
+    events, unrecognized = read_logs(paths["logs"], config["logs"]["default_year"])
+    stats = compute_stats(events)
+    alerts = detect(events, config["rules"])
+
+    print(f"\nÉvénements reconnus : {len(events)}  |  lignes non reconnues : {unrecognized}")
+
+    print("Top 3 des IP avec le plus d'échecs :")
+    for item in stats["top3_ips"]:
+        print(f"  {item['ip']} : {item['failures']} échecs")
+
+    print(f"\nAlertes : {len(alerts)}")
+    for alert in alerts:
+        print(f"  {alert['id']}  {alert['rule']}  {alert['ip']}  {alert['description']}")
+
+    # Chaque nouvelle alerte devient un incident, puis on sauvegarde tout de suite
+    created = create_incidents(alerts, incidents)
+    save_incidents(incidents, paths["incidents"])
+    print(f"Nouveaux incidents créés : {created}")
+
+    return events, alerts
+
+
+def menu_incidents(incidents, paths):
+    """Option 4 : liste les incidents et permet de changer leur statut."""
+    if not incidents:
+        print("Aucun incident pour le moment.")
+        return
+
+    print("\nIncidents :")
+    for incident in incidents:
+        print(f"  {incident['id']}  {incident['status']}  alerte {incident['alert_id']}  "
+              f"créé le {incident['created_at']}  modifié le {incident['updated_at']}")
+
+    incident_id = input("\nID de l'incident à modifier (Entrée pour revenir) : ").strip()
+    if not incident_id:
+        return
+
+    new_status = input("Nouveau statut (IN_PROGRESS / RESOLVED) : ").strip().upper()
+    try:
+        change_status(incidents, incident_id, new_status)
+        save_incidents(incidents, paths["incidents"])
+        print(f"{incident_id} est maintenant {new_status}.")
+    except BusinessError as e:
+        print(f"Erreur : {e}")
+
+
+def main():
+    # Sans config, le programme ne peut rien faire : on s'arrête avec un code d'erreur
+    try:
+        config = load_config("config.json")
+        incidents = load_incidents(config["paths"]["incidents"])
+    except (FileNotFoundError, ValueError) as e:
+        print(f"Erreur : {e}")
+        sys.exit(1)
+
+    paths = config["paths"]
+    machines = []
+
+    while True:
+        show_menu()
+        choice = input("Votre choix : ").strip()
+
+        try:
+            if choice == "1":
+                machines, anomalies = menu_inventory(paths)
+            elif choice == "2":
+                menu_supervision(paths, machines)
+            elif choice == "3":
+                menu_logs(config, incidents)
+            elif choice == "4":
+                menu_incidents(incidents, paths)
+            elif choice == "5":
+                print("Exports pas encore disponibles.")
+            elif choice == "0":
+                print("Au revoir.")
+                break
+            else:
+                print("Choix invalide : tapez un chiffre entre 0 et 5.")
+        except FileNotFoundError as e:
+            print(f"Erreur : {e}")
+        except ValueError as e:
+            print(f"Erreur : {e}")
+
+
+if __name__ == "__main__":
+    main()
