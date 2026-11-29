@@ -3,6 +3,7 @@ import sys
 from src.incidents import BusinessError, change_status, create_incidents, load_incidents, save_incidents
 from src.inventory import filter_by_environment, load_config, load_inventory
 from src.logs import compute_stats, detect, read_logs
+from src.rapports import build_summary, export_incidents_json, export_summary_txt, export_supervision_csv
 from src.supervision import load_scenarios, run_supervision, summarize
 
 
@@ -106,6 +107,19 @@ def menu_incidents(incidents, paths):
         print(f"Erreur : {e}")
 
 
+def menu_reports(paths, results, alerts, incidents, anomalies):
+    """Option 5 : exporte les rapports CSV, JSON et TXT et affiche le résumé."""
+    output_dir = paths["output_dir"]
+
+    summary_text = build_summary(results, alerts, incidents, anomalies)
+    print("\n" + summary_text)
+
+    print("\nFichiers créés :")
+    print(f"  {export_supervision_csv(results, output_dir)}")
+    print(f"  {export_incidents_json(alerts, incidents, output_dir)}")
+    print(f"  {export_summary_txt(summary_text, output_dir)}")
+
+
 def main():
     # Sans config, le programme ne peut rien faire : on s'arrête avec un code d'erreur
     try:
@@ -116,7 +130,11 @@ def main():
         sys.exit(1)
 
     paths = config["paths"]
+    # Ce qu'on garde en mémoire entre deux options du menu
     machines = []
+    anomalies = []
+    results = []
+    alerts = []
 
     while True:
         show_menu()
@@ -126,13 +144,13 @@ def main():
             if choice == "1":
                 machines, anomalies = menu_inventory(paths)
             elif choice == "2":
-                menu_supervision(paths, machines)
+                results = menu_supervision(paths, machines)
             elif choice == "3":
-                menu_logs(config, incidents)
+                events, alerts = menu_logs(config, incidents)
             elif choice == "4":
                 menu_incidents(incidents, paths)
             elif choice == "5":
-                print("Exports pas encore disponibles.")
+                menu_reports(paths, results, alerts, incidents, anomalies)
             elif choice == "0":
                 print("Au revoir.")
                 break
