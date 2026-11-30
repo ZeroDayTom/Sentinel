@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Sentinel : incidents generes au lancement du programme (ne pas envoyer sur GitHub)
+out/incidents.json

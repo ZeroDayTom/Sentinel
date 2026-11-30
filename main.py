@@ -157,7 +157,11 @@ def main():
             else:
                 print("Choix invalide : tapez un chiffre entre 0 et 5.")
         except FileNotFoundError as e:
-            print(f"Erreur : {e}")
+            # On affiche le nom du fichier manquant dans un message clair
+            if e.filename:
+                print(f"Erreur : fichier introuvable : {e.filename}")
+            else:
+                print(f"Erreur : {e}")
         except ValueError as e:
             print(f"Erreur : {e}")
 
