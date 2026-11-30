@@ -1,4 +1,25 @@
-Le module logs.py lit les journaux SSH, calcule des statistiques et détecte les alertes R1 et R2.
+MÉMO — RÔLE C : ANALYSE DES LOGS SSH
 
-Depuis la racine du projet, exécuter :
-python -m unittest discover -s tests -p "test_logs.py"
+Le module src/logs.py lit les journaux SSH, calcule les statistiques et détecte
+les alertes R1 et R2. Les seuils et les fenêtres de temps viennent de config.json.
+
+TESTS
+Depuis la racine du projet, lancer les tests du rôle C : ajouter -v pour montrer les tests effectués
+python -m unittest discover -s tests -p "test_logs.py" 
+
+Pour lancer toute la suite de tests du projet : ajouter -v pour montrer les tests effectués
+python -m unittest discover -s tests
+
+
+DÉMONSTRATION
+Lancer le programme :
+python main.py
+
+EXPLICATIONS
+- read_logs lit les fichiers, repère les événements, valide date et IP, compte
+  les lignes inconnues et trie les événements par date.
+- compute_stats compte les échecs par IP et par compte, puis retourne les trois
+  IP qui ont le plus d'échecs.
+- detect applique R1 (échecs d'une IP dans une fenêtre de temps) et R2 (échecs
+  du même compte et de la même IP suivis d'une réussite).
+- Les seuils sont dans config.json pour pouvoir les modifier sans changer le code.
