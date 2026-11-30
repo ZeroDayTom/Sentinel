@@ -38,6 +38,17 @@ def load_incidents(path):
 
     return incidents
 
+def find_incident(incidents, incident_id):
+    """Retourne l'incident correspondant à l'identifiant, ou lève une erreur métier."""
+    incident = next(
+        (item for item in incidents if item.get("id") == incident_id),
+        None,
+    )
+
+    if incident is None:
+        raise BusinessError(f"Incident introuvable : {incident_id}")
+
+    return incident
 
 def save_incidents(incidents, path):
     """Enregistre les incidents en JSON, sans ecraser le fichier en cours d'ecriture."""
@@ -110,14 +121,8 @@ def create_incidents(alerts, incidents):
 
 
 def change_status(incidents, incident_id, new_status):
-    """Change le statut d'un incident si la transition est autorisee."""
-    incident = next(
-        (item for item in incidents if item.get("id") == incident_id),
-        None,
-    )
-
-    if incident is None:
-        raise BusinessError(f"Incident introuvable : {incident_id}")
+    """Change le statut d'un incident si la transition est autorisée."""
+    incident = find_incident(incidents, incident_id)
 
     if new_status not in VALID_STATUSES:
         raise BusinessError(f"Statut inconnu : {new_status}")

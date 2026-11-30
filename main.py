@@ -5,6 +5,7 @@ from src.inventory import filter_by_environment, load_config, load_inventory
 from src.logs import compute_stats, detect, read_logs
 from src.rapports import build_summary, export_incidents_json, export_summary_txt, export_supervision_csv
 from src.supervision import load_scenarios, run_supervision, summarize
+from src.incidents import BusinessError, change_status, create_incidents, find_incident, load_incidents, save_incidents
 
 
 def show_menu():
@@ -94,11 +95,24 @@ def menu_incidents(incidents, paths):
         print(f"  {incident['id']}  {incident['status']}  alerte {incident['alert_id']}  "
               f"créé le {incident['created_at']}  modifié le {incident['updated_at']}")
 
-    incident_id = input("\nID de l'incident à modifier (Entrée pour revenir) : ").strip()
+    incident_id = input("\nID de l'incident à modifier (ex. : INC-0001, Entrée pour revenir) : ").strip().upper()
     if not incident_id:
         return
 
+    # Raccourci : "5" devient "INC-0005"
+    if incident_id.isdigit():
+        incident_id = f"INC-{int(incident_id):04d}"
+
+    # On vérifie l'ID tout de suite, avant de demander le statut
+    try:
+        incident = find_incident(incidents, incident_id)
+    except BusinessError as e:
+        print(f"Erreur : {e}")
+        return
+
+    print(f"Statut actuel : {incident['status']}")
     new_status = input("Nouveau statut (IN_PROGRESS / RESOLVED) : ").strip().upper()
+
     try:
         change_status(incidents, incident_id, new_status)
         save_incidents(incidents, paths["incidents"])
