@@ -1,0 +1,6 @@
+Nov 25 10:01:00 host sshd[1001]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Nov 25 10:02:00 host sshd[1002]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Nov 25 10:03:00 host sshd[1003]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Nov 25 10:04:00 host sshd[1004]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Nov 25 10:05:00 host sshd[1005]: Failed password for alice from 192.0.2.10 port 22 ssh2
+Nov 25 10:06:00 host sshd[1006]: Accepted password for alice from 192.0.2.10 port 22 ssh2
