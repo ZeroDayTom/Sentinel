@@ -1,0 +1,4 @@
+Le module logs.py lit les journaux SSH, calcule des statistiques et détecte les alertes R1 et R2.
+
+Depuis la racine du projet, exécuter :
+python -m unittest discover -s tests -p "test_logs.py"
