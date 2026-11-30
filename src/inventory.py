@@ -45,7 +45,9 @@ def load_inventory(path):
 
         if error:
             # La machine a un problème : on la met de côté avec la raison
-            anomalies.append({"source": "inventory", "line": position, "reason": error})
+            # On garde aussi l'environnement de la machine rejetée, pour pouvoir filtrer les anomalies
+            environment = machine.get("environment") if isinstance(machine, dict) else None
+            anomalies.append({"source": "inventory", "line": position, "reason": error, "environment": environment})
         else:
             # La machine est bonne : on la garde et on retient son id
             machines.append(machine)
