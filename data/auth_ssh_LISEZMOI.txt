@@ -1,0 +1,35 @@
+Jeu de test : data/auth_ssh.txt
+================================
+
+Ce fichier explique chaque groupe de lignes du fichier de logs SSH de test.
+Il n'est pas lu par le programme : il sert juste à savoir ce qu'on doit obtenir quand on teste (option 3 du menu).
+Seuils utilisés (config.json) : R1 = 5 échecs en 10 minutes, R2 = au moins 3 échecs puis une réussite en 10 minutes.
+
+Lignes 1 à 6 : alice depuis 192.0.2.10 (R1 et R2 déclenchées)
+--------------------------------------------------------------
+- 5 échecs entre 10h01 et 10h05, puis une connexion réussie à 10h06
+- R1 : 5 échecs de la même IP en moins de 10 minutes -> alerte
+- R2 : connexion réussie après 5 échecs, même compte et même IP -> alerte
+
+Lignes 7 à 11 : bob depuis 192.0.2.20 (R1 hors de la fenêtre)
+---------------------------------------------------------------
+- 5 échecs, un toutes les 3 minutes, de 10h20 à 10h32 (12 minutes au total)
+- Il n'y a jamais 5 échecs dans une même fenêtre de 10 minutes -> pas d'alerte R1
+
+Lignes 12 à 14 : carol depuis 192.0.2.30 (contre-exemple R2)
+--------------------------------------------------------------
+- 2 échecs puis une connexion réussie
+- Il faut au moins 3 échecs pour R2 -> pas d'alerte R2
+
+Lignes 15 et 16 : lignes incorrectes
+-------------------------------------
+- Ligne 15 : texte qui ne ressemble à aucune ligne SSH
+- Ligne 16 : adresse IP impossible (999.1.1.1)
+- Elles ne doivent pas faire planter le programme et doivent être comptées comme non reconnues
+
+Résultat attendu (option 3 du menu)
+-----------------------------------
+- 14 événements reconnus, 2 lignes non reconnues
+- Top 3 des IP : 192.0.2.10 (5 échecs), 192.0.2.20 (5 échecs), 192.0.2.30 (2 échecs)
+- 2 alertes seulement, toutes les deux pour alice : une R1 et une R2
+- Si on relance l'analyse : 0 nouvel incident (pas de doublon)
