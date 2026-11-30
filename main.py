@@ -25,16 +25,29 @@ def menu_inventory(paths):
     if not machines:
         print("Inventaire vide : aucune machine valide.")
 
-    # On propose de filtrer par environnement (Entrée = toutes les machines)
-    environment = input("Filtrer par environnement (production / test, Entrée pour tout) : ").strip()
-    shown = filter_by_environment(machines, environment) if environment else machines
+    # On propose de filtrer par environnement (Entrée ou « tout » = tout afficher)
+    environment = input("Filtrer par environnement (production / test, Entrée ou tout pour tout afficher) : ").strip().lower()
+    if environment == "prod":
+        environment = "production"
+
+    if environment in ("", "tout"):
+        shown = machines
+        shown_anomalies = anomalies
+    elif environment in ("production", "test"):
+        # Le même filtre s'applique aux machines valides et aux machines rejetées
+        shown = filter_by_environment(machines, environment)
+        shown_anomalies = [a for a in anomalies if a["environment"] == environment]
+    else:
+        print(f"Environnement inconnu : {environment}. Tout est affiché.")
+        shown = machines
+        shown_anomalies = anomalies
 
     print(f"\nMachines valides : {len(machines)} (affichées : {len(shown)})")
     for machine in shown:
         print(f"  {machine['id']}  {machine['name']}  {machine['ip']}  {machine['environment']}")
 
-    print(f"\nAnomalies : {len(anomalies)}")
-    for anomaly in anomalies:
+    print(f"\nAnomalies : {len(anomalies)} (affichées : {len(shown_anomalies)})")
+    for anomaly in shown_anomalies:
         print(f"  ligne {anomaly['line']} : {anomaly['reason']}")
 
     return machines, anomalies
