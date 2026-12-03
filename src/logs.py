@@ -59,7 +59,9 @@ def read_logs(paths, default_year):
             continue
         read_paths.add(path_identity)
 
-        with path.open("r", encoding="utf-8") as log_file:
+        # errors="replace" remplace un octet illisible par « ? » au lieu de planter :
+        # la ligne concernée sera simplement comptée comme non reconnue.
+        with path.open("r", encoding="utf-8", errors="replace") as log_file:
             for line_number, line in enumerate(log_file, start=1):
                 # Une ligne doit contenir à la fois une date et un événement SSH reconnu.
                 date_match = _DATE_PATTERN.search(line)
@@ -162,6 +164,9 @@ def detect(events, rules):
     # fournis par l'appelant ne sont pas dans l'ordre chronologique.
     ordered_events = sorted(events, key=lambda event: event["date"])
     alerts = {}
+    # Date de la dernière alerte R1 de chaque IP. Elle sert à ne créer qu'une
+    # seule alerte par rafale d'échecs, au lieu d'une alerte par échec.
+    last_r1_alert = {}
 
     r1_threshold = int(rules["R1"]["max_failures"])
     r1_window = timedelta(minutes=float(rules["R1"]["window_minutes"]))
@@ -185,13 +190,21 @@ def detect(events, rules):
                     count += 1
 
             if count >= r1_threshold:
-                alert = _make_alert(
-                    "R1", event, None,
-                    f"Au moins {r1_threshold} échecs depuis l'adresse IP {ip} "
-                    f"en {r1_window.total_seconds() / 60:g} minutes.",
-                    index + 1,
-                )
-                alerts[alert["id"]] = alert
+                # Même rafale : cette IP a déjà déclenché R1 il y a moins que
+                # la fenêtre, on ne crée pas une nouvelle alerte pour chaque échec.
+                last_date = last_r1_alert.get(ip)
+                same_burst = (last_date is not None
+                              and event_date - last_date <= r1_window)
+
+                if not same_burst:
+                    alert = _make_alert(
+                        "R1", event, None,
+                        f"Au moins {r1_threshold} échecs depuis l'adresse IP {ip} "
+                        f"en {r1_window.total_seconds() / 60:g} minutes.",
+                        index + 1,
+                    )
+                    alerts[alert["id"]] = alert
+                    last_r1_alert[ip] = event_date
 
         elif event["type"] == "SUCCESS":
             # R2 : compter les échecs antérieurs du même compte et de la même IP.
@@ -216,5 +229,3 @@ def detect(events, rules):
     # Le dictionnaire évite de conserver deux alertes ayant le même identifiant.
     # Le tri final rend l'ordre des alertes prévisible pour l'affichage et les tests.
     return sorted(alerts.values(), key=lambda alert: (alert["date"], alert["id"]))
-
-

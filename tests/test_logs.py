@@ -124,16 +124,77 @@ class LogsTests(unittest.TestCase):
             "R1": {"max_failures": 2, "window_minutes": 10},
             "R2": {"min_failures": 2, "window_minutes": 10},
         }
+        # Deux rafales séparées de plus de dix minutes : deux alertes distinctes.
         events = [
             self.make_event(1),
             self.make_event(1),
-            self.make_event(1),
+            self.make_event(30),
+            self.make_event(30),
         ]
 
         alerts = detect(events, rules)
 
         self.assertEqual(len(alerts), 2)
         self.assertNotEqual(alerts[0]["id"], alerts[1]["id"])
+
+    def test_r1_gives_one_alert_for_a_long_burst(self):
+        # Huit échecs de suite, seuil 3 : une seule alerte pour toute la rafale.
+        events = [self.make_event(minute) for minute in range(8)]
+
+        alerts = detect(events, self.rules)
+
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0]["rule"], "R1")
+
+    def test_r1_burst_alert_is_per_ip(self):
+        # Deux IP différentes qui atteignent le seuil : une alerte chacune.
+        events = [self.make_event(minute, ip="192.0.2.10") for minute in range(4)]
+        events += [self.make_event(minute, ip="192.0.2.11") for minute in range(4)]
+
+        alerts = detect(events, self.rules)
+
+        self.assertEqual(sorted(alert["ip"] for alert in alerts),
+                         ["192.0.2.10", "192.0.2.11"])
+
+    def test_r1_does_not_trigger_one_failure_below_threshold(self):
+        # Cas limite « seuil moins 1 » : deux échecs, seuil trois.
+        events = [self.make_event(1), self.make_event(2)]
+
+        self.assertEqual(detect(events, self.rules), [])
+
+    def test_detect_does_not_depend_on_input_order(self):
+        # Mêmes événements dans le désordre : même résultat.
+        events = [self.make_event(9), self.make_event(0), self.make_event(4)]
+
+        self.assertEqual([alert["rule"] for alert in detect(events, self.rules)], ["R1"])
+
+    def test_read_logs_does_not_crash_on_invalid_utf8(self):
+        with TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "auth_ssh.txt"
+            log_path.write_bytes(
+                b"Nov 25 10:00:00 host sshd[1]: Failed password for \xff "
+                b"from 192.0.2.10 port 22 ssh2\n"
+                b"Nov 25 10:01:00 host sshd[2]: Accepted password for bob "
+                b"from 192.0.2.11 port 22 ssh2\n"
+            )
+
+            events, unrecognized_count = read_logs([log_path], 2026)
+
+        # La ligne abîmée est lue (octet remplacé), le fichier ne fait pas planter.
+        self.assertEqual(len(events) + unrecognized_count, 2)
+        self.assertIn("SUCCESS", [event["type"] for event in events])
+
+    def test_read_logs_counts_blank_and_foreign_lines(self):
+        with TemporaryDirectory() as temporary_directory:
+            log_path = Path(temporary_directory) / "auth_ssh.txt"
+            log_path.write_text(
+                "\nNov 25 10:00:00 host cron[1]: job done\n", encoding="utf-8"
+            )
+
+            events, unrecognized_count = read_logs([log_path], 2026)
+
+        self.assertEqual(events, [])
+        self.assertEqual(unrecognized_count, 2)
 
     def test_read_logs_sorts_events_and_counts_unrecognized_lines(self):
         # Le fichier temporaire est créé uniquement pendant le test, puis supprimé.
